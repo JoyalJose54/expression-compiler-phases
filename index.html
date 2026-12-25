@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP Project — Compiler Phases</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --border: #e2e0da;
+    --text: #1a1917;
+    --muted: #8a8780;
+    --accent: #1a1917;
+    --tag-bg: #eeecea;
+    --phase-1: #d4e8d4;
+    --phase-2: #d4dff0;
+    --phase-3: #f0dfd4;
+    --phase-4: #ead4f0;
+  }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    padding: 48px 0 32px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  header .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  header h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 300;
+    font-size: clamp(22px, 3vw, 32px);
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  header h1 span {
+    font-weight: 500;
+  }
+  header p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 300;
+  }
+
+  /* ─── MAIN LAYOUT ─── */
+  main {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  /* ─── INPUT SECTION ─── */
+  .input-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    margin-bottom: 32px;
+  }
+  .input-section label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+  input[type="text"] {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 10px 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  input[type="text"]::placeholder { color: var(--muted); }
+
+  .btn-run {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    padding: 10px 22px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-run:hover { opacity: 0.8; }
+
+  .presets {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .presets span {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .preset-btn {
+    background: var(--tag-bg);
+    border: none;
+    border-radius: 3px;
+    padding: 4px 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .preset-btn:hover { background: var(--border); }
+
+  /* ─── ERROR ─── */
+  .error-box {
+    background: #fff0f0;
+    border: 1px solid #f5c0c0;
+    border-radius: 3px;
+    padding: 12px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: #c0392b;
+    margin-bottom: 24px;
+    display: none;
+  }
+
+  /* ─── PHASES ─── */
+  .phases { display: flex; flex-direction: column; gap: 20px; }
+
+  .phase-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .phase-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .phase-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    padding: 3px 8px;
+    border-radius: 2px;
+    text-transform: uppercase;
+  }
+  .p1 .phase-num { background: var(--phase-1); color: #2d6a2d; }
+  .p2 .phase-num { background: var(--phase-2); color: #1e3d7a; }
+  .p3 .phase-num { background: var(--phase-3); color: #7a3d1e; }
+  .p4 .phase-num { background: var(--phase-4); color: #5e2473; }
+
+  .phase-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .phase-body { padding: 20px; }
+
+  /* ─── TOKEN TABLE ─── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+  }
+  thead tr { border-bottom: 1px solid var(--border); }
+  th {
+    text-align: left;
+    padding: 6px 10px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  td {
+    padding: 7px 10px;
+    color: var(--text);
+    border-bottom: 1px solid var(--tag-bg);
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--tag-bg); }
+  .badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 2px;
+    font-size: 10px;
+    font-weight: 500;
+    background: var(--tag-bg);
+    color: var(--muted);
+  }
+  .badge.num { background: #d4e8d4; color: #2d6a2d; }
+  .badge.op  { background: #f0dfd4; color: #7a3d1e; }
+  .badge.id  { background: #d4dff0; color: #1e3d7a; }
+  .badge.paren { background: #ead4f0; color: #5e2473; }
+
+  /* ─── AST TREE ─── */
+  .ast-tree {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 1.9;
+    color: var(--text);
+  }
+  .ast-tree .node {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 2px;
+    margin: 1px 0;
+  }
+  .ast-tree .op-node { background: var(--phase-3); color: #7a3d1e; font-weight: 500; }
+  .ast-tree .num-node { background: var(--phase-1); color: #2d6a2d; }
+  .ast-tree .id-node  { background: var(--phase-2); color: #1e3d7a; }
+
+  /* ─── POSTFIX ─── */
+  .postfix-display {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .pf-token {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    padding: 5px 12px;
+    border-radius: 3px;
+    background: var(--tag-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .pf-token.op { background: var(--phase-3); border-color: #e8c8b4; color: #7a3d1e; }
+  .pf-token.num { background: var(--phase-1); border-color: #b4d8b4; color: #2d6a2d; }
+  .pf-token.id  { background: var(--phase-2); border-color: #b4c8e8; color: #1e3d7a; }
+
+  /* ─── RESULT ─── */
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .result-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 16px;
+  }
+  .result-block .rlabel {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .result-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .var-table { width: 100%; }
+  .var-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 3px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .var-row:last-child { border-bottom: none; }
+  .var-name { color: #1e3d7a; }
+  .var-val  { color: #2d6a2d; font-weight: 500; }
+
+  /* ─── EMPTY STATE ─── */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .empty .big { font-size: 28px; margin-bottom: 10px; color: var(--border); }
+
+  @media (max-width: 600px) {
+    .result-grid { grid-template-columns: 1fr; }
+    .input-row { flex-direction: column; }
+    .btn-run { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="label">Language Processing Project</div>
+  <h1>Expression <span>Compiler</span></h1>
+  <p>Lexical Analysis &middot; Syntax Analysis &middot; Code Generation &middot; Evaluation</p>
+</header>
+
+<main>
+  <!-- INPUT -->
+  <div class="input-section">
+    <label>Input Expression</label>
+    <div class="input-row">
+      <input type="text" id="expr" placeholder="e.g. 3 + 5 * (2 - 1)" value="3 + 5 * (2 - 1)" />
+      <button class="btn-run" onclick="compile()">Compile</button>
+    </div>
+    <div class="presets">
+      <span>Presets:</span>
+      <button class="preset-btn" onclick="setPreset('3 + 5 * (2 - 1)')">3 + 5 * (2 - 1)</button>
+      <button class="preset-btn" onclick="setPreset('(10 + 2) * 3 / 6')">( 10 + 2 ) * 3 / 6</button>
+      <button class="preset-btn" onclick="setPreset('100 - 4 * (3 + 2)')">100 - 4 * (3 + 2)</button>
+      <button class="preset-btn" onclick="setPreset('a + b * c')">a + b * c</button>
+    </div>
+  </div>
+
+  <div class="error-box" id="errBox"></div>
+
+  <!-- PHASES OUTPUT -->
+  <div class="phases" id="phases">
+    <div class="empty">
+      <div class="big">{ }</div>
+      Enter an expression above and click Compile
+    </div>
+  </div>
+</main>
+
+<script>
+// ─── TOKENIZER ───────────────────────────────────────────────
+function tokenize(src) {
+  const tokens = [];
+  let i = 0;
+  while (i < src.length) {
+    if (/\s/.test(src[i])) { i++; continue; }
+    if (/[0-9]/.test(src[i])) {
+      let num = '';
+      const pos = i;
+      while (i < src.length && /[0-9.]/.test(src[i])) num += src[i++];
+      tokens.push({ type: 'NUMBER', lexeme: num, pos });
+    } else if (/[a-zA-Z_]/.test(src[i])) {
+      let id = '';
+      const pos = i;
+      while (i < src.length && /[a-zA-Z0-9_]/.test(src[i])) id += src[i++];
+      tokens.push({ type: 'IDENTIFIER', lexeme: id, pos });
+    } else if ('+-*/'.includes(src[i])) {
+      tokens.push({ type: 'OPERATOR', lexeme: src[i], pos: i }); i++;
+    } else if (src[i] === '(') {
+      tokens.push({ type: 'LPAREN', lexeme: '(', pos: i }); i++;
+    } else if (src[i] === ')') {
+      tokens.push({ type: 'RPAREN', lexeme: ')', pos: i }); i++;
+    } else {
+      throw new Error('Unknown character: ' + src[i] + ' at position ' + i);
+    }
+  }
+  tokens.push({ type: 'EOF', lexeme: 'EOF', pos: src.length });
+  return tokens;
+}
+
+// ─── RECURSIVE DESCENT PARSER ────────────────────────────────
+function parse(tokens) {
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const consume = () => tokens[pos++];
+  const expect = (type) => {
+    if (peek().type !== type) throw new Error('Expected ' + type + ' but got ' + peek().type);
+    return consume();
+  };
+
+  function parseExpr() { return parseAddSub(); }
+
+  function parseAddSub() {
+    let left = parseMulDiv();
+    while (peek().lexeme === '+' || peek().lexeme === '-') {
+      const op = consume().lexeme;
+      const right = parseMulDiv();
+      left = { type: 'BinaryOp', op, left, right };
+    }
+    return left;
+  }
+
+  function parseMulDiv() {
+    let left = parseUnary();
+    while (peek().lexeme === '*' || peek().lexeme === '/') {
+      const op = consume().lexeme;
+      const right = parseUnary();
+      left = { type: 'BinaryOp', op, left, right };
+    }
+    return left;
+  }
+
+  function parseUnary() {
+    if (peek().type === 'LPAREN') {
+      consume();
+      const e = parseExpr();
+      expect('RPAREN');
+      return e;
+    }
+    if (peek().type === 'NUMBER') {
+      const t = consume();
+      return { type: 'Number', value: parseFloat(t.lexeme), lexeme: t.lexeme };
+    }
+    if (peek().type === 'IDENTIFIER') {
+      const t = consume();
+      return { type: 'Identifier', name: t.lexeme };
+    }
+    throw new Error('Unexpected token: ' + peek().lexeme);
+  }
+
+  const ast = parseExpr();
+  if (peek().type !== 'EOF') throw new Error('Unexpected token: ' + peek().lexeme);
+  return ast;
+}
+
+// ─── POSTFIX GENERATION ──────────────────────────────────────
+function toPostfix(node) {
+  if (node.type === 'Number') return [{ kind: 'num', val: node.lexeme }];
+  if (node.type === 'Identifier') return [{ kind: 'id', val: node.name }];
+  if (node.type === 'BinaryOp') {
+    return [...toPostfix(node.left), ...toPostfix(node.right), { kind: 'op', val: node.op }];
+  }
+  return [];
+}
+
+// ─── EVALUATION ──────────────────────────────────────────────
+const ID_VALS = { a: 2, b: 3, c: 5, x: 10, y: 4, z: 1 };
+
+function evaluate(node) {
+  if (node.type === 'Number') return node.value;
+  if (node.type === 'Identifier') {
+    if (!(node.name in ID_VALS)) throw new Error('Undefined variable: ' + node.name);
+    return ID_VALS[node.name];
+  }
+  const l = evaluate(node.left);
+  const r = evaluate(node.right);
+  if (node.op === '+') return l + r;
+  if (node.op === '-') return l - r;
+  if (node.op === '*') return l * r;
+  if (node.op === '/') {
+    if (r === 0) throw new Error('Division by zero');
+    return l / r;
+  }
+}
+
+// ─── AST RENDER ──────────────────────────────────────────────
+function renderAST(node, prefix, isLast) {
+  prefix = prefix || '';
+  isLast = isLast !== undefined ? isLast : true;
+  const connector = isLast ? '`-- ' : '|-- ';
+  const childPfx  = isLast ? '    ' : '|   ';
+  let html = '<div>' + escHtml(prefix + connector);
+  if (node.type === 'BinaryOp') {
+    html += '<span class="node op-node">' + escHtml(node.op) + '</span>';
+    html += '</div>';
+    html += renderAST(node.left,  prefix + childPfx, false);
+    html += renderAST(node.right, prefix + childPfx, true);
+  } else if (node.type === 'Number') {
+    html += '<span class="node num-node">' + escHtml(node.lexeme) + '</span></div>';
+  } else {
+    html += '<span class="node id-node">' + escHtml(node.name) + '</span></div>';
+  }
+  return html;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── COMPILE & RENDER ─────────────────────────────────────────
+function setPreset(v) {
+  document.getElementById('expr').value = v;
+  compile();
+}
+
+function compile() {
+  const src = document.getElementById('expr').value.trim();
+  const errBox = document.getElementById('errBox');
+  const phasesEl = document.getElementById('phases');
+  errBox.style.display = 'none';
+
+  if (!src) {
+    phasesEl.innerHTML = '<div class="empty"><div class="big">{ }</div>Enter an expression above and click Compile</div>';
+    return;
+  }
+
+  try {
+    const tokens = tokenize(src);
+    const ast = parse([...tokens]);
+    const postfix = toPostfix(ast);
+
+    // Collect used identifiers
+    const usedIds = tokens.filter(t => t.type === 'IDENTIFIER').map(t => t.lexeme);
+    const uniqueIds = [...new Set(usedIds)];
+    let resultVal = null;
+    let evalErr = null;
+    try { resultVal = evaluate(ast); } catch(e) { evalErr = e.message; }
+
+    // Display tokens (no EOF)
+    const displayTokens = tokens.filter(t => t.type !== 'EOF');
+
+    phasesEl.innerHTML = `
+      <!-- PHASE 1: LEXICAL -->
+      <div class="phase-card p1">
+        <div class="phase-header">
+          <span class="phase-num">Phase 01</span>
+          <span class="phase-title">Lexical Analysis</span>
+        </div>
+        <div class="phase-body">
+          <table>
+            <thead><tr>
+              <th>#</th><th>Lexeme</th><th>Token Type</th><th>Position</th>
+            </tr></thead>
+            <tbody>
+              ${displayTokens.map((t, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td><code>${escHtml(t.lexeme)}</code></td>
+                  <td>${badgeFor(t.type)}</td>
+                  <td>${t.pos}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PHASE 2: SYNTAX -->
+      <div class="phase-card p2">
+        <div class="phase-header">
+          <span class="phase-num">Phase 02</span>
+          <span class="phase-title">Syntax Analysis — AST</span>
+        </div>
+        <div class="phase-body">
+          <div class="ast-tree">
+            <div><span class="node op-node">root</span></div>
+            ${renderAST(ast, '', true)}
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 3: POSTFIX -->
+      <div class="phase-card p3">
+        <div class="phase-header">
+          <span class="phase-num">Phase 03</span>
+          <span class="phase-title">Postfix Code Generation</span>
+        </div>
+        <div class="phase-body">
+          <div class="postfix-display">
+            ${postfix.map(t => `<span class="pf-token ${t.kind}">${escHtml(t.val)}</span>`).join('')}
+          </div>
+          <p style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);">
+            Postfix string: <strong>${postfix.map(t => t.val).join(' ')}</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- PHASE 4: EVALUATION -->
+      <div class="phase-card p4">
+        <div class="phase-header">
+          <span class="phase-num">Phase 04</span>
+          <span class="phase-title">Evaluation</span>
+        </div>
+        <div class="phase-body">
+          <div class="result-grid">
+            <div class="result-block">
+              <div class="rlabel">Result</div>
+              <div class="result-value">${evalErr ? 'Error' : formatNum(resultVal)}</div>
+              ${evalErr ? `<p style="font-size:11px;color:#c0392b;margin-top:6px;font-family:'IBM Plex Mono',monospace;">${escHtml(evalErr)}</p>` : ''}
+            </div>
+            ${uniqueIds.length > 0 ? `
+            <div class="result-block">
+              <div class="rlabel">Variable Bindings</div>
+              <div class="var-table">
+                ${uniqueIds.map(v => `
+                  <div class="var-row">
+                    <span class="var-name">${escHtml(v)}</span>
+                    <span class="var-val">${ID_VALS[v] !== undefined ? ID_VALS[v] : '?'}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+
+  } catch(e) {
+    errBox.textContent = 'Error: ' + e.message;
+    errBox.style.display = 'block';
+    phasesEl.innerHTML = '<div class="empty"><div class="big">{ }</div>Fix the error above and try again</div>';
+  }
+}
+
+function formatNum(n) {
+  if (n === null || n === undefined) return '—';
+  return Number.isInteger(n) ? n : parseFloat(n.toFixed(6));
+}
+
+function badgeFor(type) {
+  const map = {
+    NUMBER: '<span class="badge num">NUMBER</span>',
+    IDENTIFIER: '<span class="badge id">IDENTIFIER</span>',
+    OPERATOR: '<span class="badge op">OPERATOR</span>',
+    LPAREN: '<span class="badge paren">LPAREN</span>',
+    RPAREN: '<span class="badge paren">RPAREN</span>',
+  };
+  return map[type] || `<span class="badge">${escHtml(type)}</span>`;
+}
+
+// Auto-compile on load
+compile();
+
+document.getElementById('expr').addEventListener('keydown', e => {
+  if (e.key === 'Enter') compile();
+});
+</script>
+</body>
+</html>
